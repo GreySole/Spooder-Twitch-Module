@@ -20,9 +20,8 @@ permissions:
 
 env:
   HOST_REPO: GreySole/Spooder
-  # The host branch this module's 0.5.0-dev is developed against. Move this to 0.5.0-dev
-  # once grey/node-events has merged there.
-  HOST_REF: grey/node-events
+  # The host branch this module is developed against.
+  HOST_REF: 0.6-dev
   MODULE_PATH: src/integration/twitch
 
 jobs:
