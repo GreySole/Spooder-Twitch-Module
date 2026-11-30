@@ -1,3 +1,4 @@
+import { getPermissionStatus } from './TwitchPermissionStatus';
 import fs from 'fs';
 import { logEffects, spooderLog } from '../../core/Logging';
 import { backoffDelay } from '../../core/util/BackoffUtil';
@@ -179,6 +180,16 @@ export default class Twitch implements StreamModuleInterface {
   chat = new TwitchChat();
   cli = new TwitchCLI();
   activeViewers = {} as KeyedObject;
+
+  getMissingPermissions = async () => {
+    const status = await getPermissionStatus(this);
+    return [...status.broadcaster.missing, ...status.bot.missing].map((m) => ({
+      account: m.account,
+      scope: m.anyOf[0],
+      neededBy: m.neededBy,
+      reason: m.reason,
+    }));
+  };
 
   getPluginFunctions = () => {
     if (this.loggedIn === false) {

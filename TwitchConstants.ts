@@ -1,5 +1,7 @@
 import { KeyedObject } from '../../Types';
 
+// Every scope the module will ever ask for: the allow-list for what plugins declare. What is
+// actually requested is worked out in TwitchPermissions.
 export const scopes = [
   'channel:moderate',
   'chat:read',
@@ -11,6 +13,7 @@ export const scopes = [
   'bits:read',
   'channel:edit:commercial',
   'channel:manage:broadcast',
+  'channel:manage:clips',
   'channel:read:charity',
   'channel:manage:extensions',
   'channel:manage:moderators',

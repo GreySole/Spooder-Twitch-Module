@@ -127,6 +127,35 @@ export default class TwitchApi {
     });
   };
 
+  /** The scopes an account's saved token carries, or null when there is no usable token. */
+  getGrantedScopes = async (account: 'broadcaster' | 'bot'): Promise<string[] | null> => {
+    const validate = async () => {
+      const oauth = this.getModule().oauth;
+      const token = account === 'broadcaster' ? oauth.broadcaster_token : oauth.token;
+      if (!token) {
+        return null;
+      }
+      const response = await Axios({
+        url: 'https://id.twitch.tv/oauth2/validate',
+        method: 'get',
+        headers: { Authorization: 'Bearer ' + token },
+      });
+      return (response.data.scopes ?? []) as string[];
+    };
+
+    try {
+      return await validate();
+    } catch (e) {
+      // Most likely just expired: let the usual validation refresh it, then ask once more.
+      try {
+        await (account === 'broadcaster' ? this.validateBroadcaster() : this.validateChatbot());
+        return await validate();
+      } catch (retryError) {
+        return null;
+      }
+    }
+  };
+
   validateViewer = async (token: string): Promise<KeyedObject> => {
     return new Promise((res, rej) => {
       Axios({
@@ -223,7 +252,7 @@ export default class TwitchApi {
       }
       const targetUserId = await this.getUserId(request.username);
       const response = await this.callBroadcasterApi(
-        'https://api.twitch.tv/helix/moderator/shoutouts?from_broadcaster_id=' +
+        'https://api.twitch.tv/helix/chat/shoutouts?from_broadcaster_id=' +
           this.broadcasterUserID +
           '&to_broadcaster_id=' +
           targetUserId +
@@ -464,7 +493,14 @@ export default class TwitchApi {
     });
   };
 
-  callBroadcasterApi = async (url: string, postBody?: KeyedObject, method?: string) => {
+  callBroadcasterApi = async (
+    url: string,
+    postBody?: KeyedObject,
+    method?: string,
+    // Set on the one retry after a token refresh. Twitch also answers 401 for a scope the token
+    // does not have, which no refresh can add - without this that request would loop forever.
+    retried = false,
+  ) => {
     const oauth = this.getModule().oauth;
     const loggedIn = this.getModule().loggedIn;
     method = method == null ? (postBody == null ? 'GET' : 'POST') : method;
@@ -486,10 +522,10 @@ export default class TwitchApi {
         .then((data: AxiosResponse) => res(data.data))
         .catch((error: AxiosError) => {
           twitchLog('Broadcaster API use error: ', error.message);
-          if (error.response?.status == 401) {
+          if (error.response?.status == 401 && !retried) {
             this.onBroadcasterAuthFailure()
               .then(() => {
-                res(this.callBroadcasterApi(url, postBody, method));
+                res(this.callBroadcasterApi(url, postBody, method, true));
               })
               .catch((err: AxiosError) => {
                 twitchLog('callBroadcasterApi Broadcaster authentication failed: ', err.message);

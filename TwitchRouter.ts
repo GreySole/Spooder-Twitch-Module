@@ -8,6 +8,7 @@ import { userDir } from '../../Types';
 import OnEventSubReceived from './OnEventSubReceived';
 import Twitch, { twitchLog } from './twitch';
 import { eventsubs, scopes } from './TwitchConstants';
+import { getPermissionStatus } from './TwitchPermissionStatus';
 import {
   buildGenericTestArgs,
   buildRedeemTestArgs,
@@ -151,6 +152,14 @@ export default function getTwitchRouters() {
 
   router.get('/get_available_eventsubs', (req: Request, res: Response) => {
     res.send(eventsubs);
+  });
+
+  router.get('/permissions', async (req: Request, res: Response) => {
+    try {
+      res.send(await getPermissionStatus(twitchModule));
+    } catch (e: any) {
+      res.status(500).send({ error: e?.message ?? 'Could not check Twitch permissions' });
+    }
   });
 
   router.get('/get_available_scopes', (req: Request, res: Response) => {
